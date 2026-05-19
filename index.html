@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COG Analysis Tool</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --line: #d1d5db;
+      --accent: #1d4ed8;
+      --accent-dark: #1e3a8a;
+      --danger: #b91c1c;
+      --success: #047857;
+      --soft: #eef2ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    header {
+      background: #111827;
+      color: white;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: .3px;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      color: #d1d5db;
+      font-size: 13px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      background: var(--accent);
+      color: white;
+      padding: 9px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    button:hover { background: var(--accent-dark); }
+    button.secondary { background: #4b5563; }
+    button.secondary:hover { background: #374151; }
+    button.danger { background: var(--danger); }
+    button.danger:hover { background: #7f1d1d; }
+    button.success { background: var(--success); }
+    button.success:hover { background: #065f46; }
+    button.small { padding: 6px 9px; font-size: 12px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr 360px;
+      gap: 16px;
+      padding: 16px;
+      min-height: calc(100vh - 80px);
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.06);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #f9fafb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #374151;
+    }
+
+    .panel-body { padding: 16px; }
+
+    label {
+      display: block;
+      font-weight: 700;
+      font-size: 13px;
+      margin: 12px 0 5px;
+      color: #374151;
+    }
+
+    input, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 14px;
+      background: white;
+      color: var(--ink);
+    }
+
+    textarea { min-height: 90px; resize: vertical; }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      margin-top: 5px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .tree {
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .tree ul {
+      list-style: none;
+      padding-left: 16px;
+      margin: 5px 0;
+      border-left: 1px dotted #cbd5e1;
+    }
+
+    .tree li { margin: 5px 0; }
+
+    .node {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      padding: 6px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .node:hover { background: #f3f4f6; }
+    .node.selected {
+      background: var(--soft);
+      border-color: #c7d2fe;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 42px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      color: white;
+      white-space: nowrap;
+    }
+
+    .badge.cog { background: #111827; }
+    .badge.cc { background: #2563eb; }
+    .badge.cr { background: #7c3aed; }
+    .badge.cv { background: #dc2626; }
+
+    .node-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      color: var(--muted);
+      background: #fafafa;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .chain-card {
+      border: 1px solid var(--line);
+      background: #fbfdff;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .chain-card h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+
+    .chain-line {
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 8px;
+      padding: 5px 0;
+      border-top: 1px solid #eef2f7;
+      font-size: 13px;
+    }
+
+    .chain-line:first-of-type { border-top: none; }
+    .chain-line strong { color: #374151; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat {
+      background: #f9fafb;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat .num { font-size: 20px; font-weight: 800; }
+    .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #111827;
+      color: white;
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all .2s ease;
+      pointer-events: none;
+      z-index: 99;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--line);
+      margin: 16px 0;
+    }
+
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>COG Analysis Tool</h1>
+      <p>Build and preserve Center of Gravity chains: COG → Critical Capability → Critical Requirement → Critical Vulnerability.</p>
+    </div>
+    <div class="top-actions">
+      <button onclick="saveLocal()">Save Local</button>
+      <button class="secondary" onclick="loadLocal()">Load Local</button>
+      <button class="success" onclick="exportCSV()">Export CSV</button>
+      <button class="danger" onclick="resetAll()">Reset</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Analysis Tree</h2>
+        <button class="small" onclick="addCOG()">+ COG</button>
+      </div>
+      <div class="panel-body">
+        <div class="stat-grid">
+          <div class="stat"><div class="num" id="statCog">0</div><div class="label">COGs</div></div>
+          <div class="stat"><div class="num" id="statCC">0</div><div class="label">CCs</div></div>
+          <div class="stat"><div class="num" id="statCR">0</div><div class="label">CRs</div></div>
+          <div class="stat"><div class="num" id="statCV">0</div><div class="label">CVs</div></div>
+        </div>
+        <div id="tree" class="tree"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Selected Item Editor</h2>
+        <span id="selectedType" class="hint">No item selected</span>
+      </div>
+      <div class="panel-body">
+        <div id="editor"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Chain Review</h2>
+        <button class="small secondary" onclick="renderChainReview()">Refresh</button>
+      </div>
+      <div class="panel-body">
+        <div class="empty-state">
+          <strong>Purpose:</strong> This view confirms that each vulnerability remains tied to its parent requirement and capability.
+        </div>
+        <hr class="divider" />
+        <div id="chainReview"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "cogAnalysisTool.simple.v1";
+
+    let data = {
+      meta: {
+        title: "COG Analysis",
+        created: new Date().toISOString(),
+        lastModified: new Date().toISOString()
+      },
+      cogs: []
+    };
+
+    let selected = null;
+
+    function slugActor(actor) {
+      if (!actor) return "ACT";
+      return actor.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 4) || "ACT";
+    }
+
+    function nextNumber(items) {
+      return String((items || []).length + 1).padStart(2, "0");
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function touch() {
+      data.meta.lastModified = new Date().toISOString();
+      renderAll();
+    }
+
+    function addCOG() {
+      const actor = prompt("Actor or actor group?", "Russia");
+      if (!actor) return;
+      const actorCode = slugActor(actor);
+      const cog = {
+        id: `${actorCode}-COG-${nextNumber(data.cogs)}`,
+        type: "cog",
+        actor,
+        title: "New candidate center of gravity",
+        description: "",
+        capabilities: []
+      };
+      data.cogs.push(cog);
+      selected = { type: "cog", id: cog.id };
+      touch();
+    }
+
+    function addCC(cogId) {
+      const cog = findCOG(cogId);
+      if (!cog) return;
+      const cc = {
+        id: `${cog.id}-CC-${nextNumber(cog.capabilities)}`,
+        type: "cc",
+        title: "New critical capability",
+        description: "",
+        requirements: []
+      };
+      cog.capabilities.push(cc);
+      selected = { type: "cc", id: cc.id };
+      touch();
+    }
+
+    function addCR(ccId) {
+      const path = findCCPath(ccId);
+      if (!path) return;
+      const cr = {
+        id: `${path.cc.id}-CR-${nextNumber(path.cc.requirements)}`,
+        type: "cr",
+        title: "New critical requirement",
+        description: "",
+        vulnerabilities: []
+      };
+      path.cc.requirements.push(cr);
+      selected = { type: "cr", id: cr.id };
+      touch();
+    }
+
+    function addCV(crId) {
+      const path = findCRPath(crId);
+      if (!path) return;
+      const cv = {
+        id: `${path.cr.id}-CV-${nextNumber(path.cr.vulnerabilities)}`,
+        type: "cv",
+        title: "New critical vulnerability",
+        description: ""
+      };
+      path.cr.vulnerabilities.push(cv);
+      selected = { type: "cv", id: cv.id };
+      touch();
+    }
+
+    function findCOG(id) {
+      return data.cogs.find(c => c.id === id);
+    }
+
+    function findCCPath(id) {
+      for (const cog of data.cogs) {
+        const cc = cog.capabilities.find(x => x.id === id);
+        if (cc) return { cog, cc };
+      }
+      return null;
+    }
+
+    function findCRPath(id) {
+      for (const cog of data.cogs) {
+        for (const cc of cog.capabilities) {
+          const cr = cc.requirements.find(x => x.id === id);
+          if (cr) return { cog, cc, cr };
+        }
+      }
+      return null;
+    }
+
+    function findCVPath(id) {
+      for (const cog of data.cogs) {
+        for (const cc of cog.capabilities) {
+          for (const cr of cc.requirements) {
+            const cv = cr.vulnerabilities.find(x => x.id === id);
+            if (cv) return { cog, cc, cr, cv };
+          }
+        }
+      }
+      return null;
+    }
+
+    function getSelectedObject() {
+      if (!selected) return null;
+      if (selected.type === "cog") return findCOG(selected.id);
+      if (selected.type === "cc") return findCCPath(selected.id)?.cc;
+      if (selected.type === "cr") return findCRPath(selected.id)?.cr;
+      if (selected.type === "cv") return findCVPath(selected.id)?.cv;
+      return null;
+    }
+
+    function selectNode(type, id) {
+      selected = { type, id };
+      renderAll();
+    }
+
+    function renderTree() {
+      const tree = document.getElementById("tree");
+      if (!data.cogs.length) {
+        tree.innerHTML = `<div class="empty-state">No COGs yet. Select <strong>+ COG</strong> to begin.</div>`;
+        return;
+      }
+
+      let html = "<ul>";
+      for (const cog of data.cogs) {
+        html += `<li>${nodeHTML("cog", cog.id, cog.title, cog.id)}
+          <div class="actions"><button class="small" onclick="event.stopPropagation(); addCC('${cog.id}')">+ CC</button></div>`;
+        if (cog.capabilities.length) {
+          html += "<ul>";
+          for (const cc of cog.capabilities) {
+            html += `<li>${nodeHTML("cc", cc.id, cc.title, cc.id)}
+              <div class="actions"><button class="small" onclick="event.stopPropagation(); addCR('${cc.id}')">+ CR</button></div>`;
+            if (cc.requirements.length) {
+              html += "<ul>";
+              for (const cr of cc.requirements) {
+                html += `<li>${nodeHTML("cr", cr.id, cr.title, cr.id)}
+                  <div class="actions"><button class="small" onclick="event.stopPropagation(); addCV('${cr.id}')">+ CV</button></div>`;
+                if (cr.vulnerabilities.length) {
+                  html += "<ul>";
+                  for (const cv of cr.vulnerabilities) {
+                    html += `<li>${nodeHTML("cv", cv.id, cv.title, cv.id)}</li>`;
+                  }
+                  html += "</ul>";
+                }
+                html += "</li>";
+              }
+              html += "</ul>";
+            }
+            html += "</li>";
+          }
+          html += "</ul>";
+        }
+        html += "</li>";
+      }
+      html += "</ul>";
+      tree.innerHTML = html;
+    }
+
+    function nodeHTML(type, id, title, label) {
+      const isSelected = selected && selected.id === id;
+      return `<div class="node ${isSelected ? "selected" : ""}" onclick="selectNode('${type}', '${id}')">
+        <span class="badge ${type}">${type.toUpperCase()}</span>
+        <span class="node-title" title="${escapeHTML(label || id)}">${escapeHTML(title || "Untitled")}</span>
+      </div>`;
+    }
+
+    function renderEditor() {
+      const editor = document.getElementById("editor");
+      const selectedType = document.getElementById("selectedType");
+      const obj = getSelectedObject();
+      if (!obj) {
+        selectedType.textContent = "No item selected";
+        editor.innerHTML = `<div class="empty-state">Select an item in the tree or create a new COG.</div>`;
+        return;
+      }
+
+      selectedType.textContent = `${obj.type.toUpperCase()} | ${obj.id}`;
+
+      let parentInfo = "";
+      if (obj.type === "cc") {
+        const p = findCCPath(obj.id);
+        parentInfo = `<div class="hint"><strong>Parent COG:</strong> ${escapeHTML(p.cog.id)} — ${escapeHTML(p.cog.title)}</div>`;
+      } else if (obj.type === "cr") {
+        const p = findCRPath(obj.id);
+        parentInfo = `<div class="hint"><strong>Parent CC:</strong> ${escapeHTML(p.cc.id)} — ${escapeHTML(p.cc.title)}</div>`;
+      } else if (obj.type === "cv") {
+        const p = findCVPath(obj.id);
+        parentInfo = `<div class="hint"><strong>Parent CR:</strong> ${escapeHTML(p.cr.id)} — ${escapeHTML(p.cr.title)}</div>`;
+      }
+
+      editor.innerHTML = `
+        <label>ID</label>
+        <input value="${escapeHTML(obj.id)}" disabled />
+        ${parentInfo}
+
+        ${obj.type === "cog" ? `
+          <label>Actor / Actor Group</label>
+          <input value="${escapeHTML(obj.actor || "")}" oninput="updateField('actor', this.value)" />
+        ` : ""}
+
+        <label>${titleLabel(obj.type)}</label>
+        <input value="${escapeHTML(obj.title || "")}" oninput="updateField('title', this.value)" />
+
+        <label>Description</label>
+        <textarea oninput="updateField('description', this.value)">${escapeHTML(obj.description || "")}</textarea>
+
+        <div class="actions">
+          ${obj.type === "cog" ? `<button onclick="addCC('${obj.id}')">Add Critical Capability</button>` : ""}
+          ${obj.type === "cc" ? `<button onclick="addCR('${obj.id}')">Add Critical Requirement</button>` : ""}
+          ${obj.type === "cr" ? `<button onclick="addCV('${obj.id}')">Add Critical Vulnerability</button>` : ""}
+          <button class="danger" onclick="deleteSelected()">Delete Selected</button>
+        </div>
+      `;
+    }
+
+    function titleLabel(type) {
+      if (type === "cog") return "Candidate Center of Gravity";
+      if (type === "cc") return "Critical Capability";
+      if (type === "cr") return "Critical Requirement";
+      if (type === "cv") return "Critical Vulnerability";
+      return "Title";
+    }
+
+    function updateField(field, value) {
+      const obj = getSelectedObject();
+      if (!obj) return;
+      obj[field] = value;
+      data.meta.lastModified = new Date().toISOString();
+      renderTree();
+      renderStats();
+      renderChainReview();
+    }
+
+    function deleteSelected() {
+      if (!selected) return;
+      if (!confirm("Delete selected item and all subordinate items?")) return;
+      const { type, id } = selected;
+
+      if (type === "cog") {
+        data.cogs = data.cogs.filter(c => c.id !== id);
+      } else if (type === "cc") {
+        const p = findCCPath(id);
+        p.cog.capabilities = p.cog.capabilities.filter(x => x.id !== id);
+      } else if (type === "cr") {
+        const p = findCRPath(id);
+        p.cc.requirements = p.cc.requirements.filter(x => x.id !== id);
+      } else if (type === "cv") {
+        const p = findCVPath(id);
+        p.cr.vulnerabilities = p.cr.vulnerabilities.filter(x => x.id !== id);
+      }
+
+      selected = null;
+      touch();
+    }
+
+    function renderStats() {
+      let cc = 0, cr = 0, cv = 0;
+      for (const cog of data.cogs) {
+        cc += cog.capabilities.length;
+        for (const cap of cog.capabilities) {
+          cr += cap.requirements.length;
+          for (const req of cap.requirements) cv += req.vulnerabilities.length;
+        }
+      }
+      document.getElementById("statCog").textContent = data.cogs.length;
+      document.getElementById("statCC").textContent = cc;
+      document.getElementById("statCR").textContent = cr;
+      document.getElementById("statCV").textContent = cv;
+    }
+
+    function getChains() {
+      const rows = [];
+      for (const cog of data.cogs) {
+        for (const cc of cog.capabilities) {
+          for (const cr of cc.requirements) {
+            for (const cv of cr.vulnerabilities) {
+              rows.push({ cog, cc, cr, cv });
+            }
+          }
+        }
+      }
+      return rows;
+    }
+
+    function renderChainReview() {
+      const div = document.getElementById("chainReview");
+      const chains = getChains();
+      if (!chains.length) {
+        div.innerHTML = `<div class="empty-state">No complete chains yet. Add at least one COG, CC, CR, and CV.</div>`;
+        return;
+      }
+      div.innerHTML = chains.map((x, idx) => `
+        <div class="chain-card">
+          <h3>Chain ${idx + 1}: ${escapeHTML(x.cv.title || "Untitled vulnerability")}</h3>
+          <div class="chain-line"><strong>Actor</strong><span>${escapeHTML(x.cog.actor || "")}</span></div>
+          <div class="chain-line"><strong>COG</strong><span>${escapeHTML(x.cog.title || "")} <span class="hint">(${escapeHTML(x.cog.id)})</span></span></div>
+          <div class="chain-line"><strong>CC</strong><span>${escapeHTML(x.cc.title || "")} <span class="hint">(${escapeHTML(x.cc.id)})</span></span></div>
+          <div class="chain-line"><strong>CR</strong><span>${escapeHTML(x.cr.title || "")} <span class="hint">(${escapeHTML(x.cr.id)})</span></span></div>
+          <div class="chain-line"><strong>CV</strong><span>${escapeHTML(x.cv.title || "")} <span class="hint">(${escapeHTML(x.cv.id)})</span></span></div>
+        </div>
+      `).join("");
+    }
+
+    function exportCSV() {
+      const rows = [];
+      for (const cog of data.cogs) {
+        if (!cog.capabilities.length) {
+          rows.push(baseRow(cog));
+          continue;
+        }
+        for (const cc of cog.capabilities) {
+          if (!cc.requirements.length) {
+            rows.push(baseRow(cog, cc));
+            continue;
+          }
+          for (const cr of cc.requirements) {
+            if (!cr.vulnerabilities.length) {
+              rows.push(baseRow(cog, cc, cr));
+              continue;
+            }
+            for (const cv of cr.vulnerabilities) {
+              rows.push(baseRow(cog, cc, cr, cv));
+            }
+          }
+        }
+      }
+
+      const headers = [
+        "actor", "cog_id", "cog", "cog_description",
+        "cc_id", "critical_capability", "cc_description",
+        "cr_id", "critical_requirement", "cr_description",
+        "cv_id", "critical_vulnerability", "cv_description"
+      ];
+
+      const csv = [headers.join(","), ...rows.map(r => headers.map(h => csvEscape(r[h] || "")).join(","))].join("\n");
+      downloadFile(csv, `cog_analysis_${dateStamp()}.csv`, "text/csv");
+      showToast("CSV exported");
+    }
+
+    function baseRow(cog, cc = {}, cr = {}, cv = {}) {
+      return {
+        actor: cog.actor,
+        cog_id: cog.id,
+        cog: cog.title,
+        cog_description: cog.description,
+        cc_id: cc.id,
+        critical_capability: cc.title,
+        cc_description: cc.description,
+        cr_id: cr.id,
+        critical_requirement: cr.title,
+        cr_description: cr.description,
+        cv_id: cv.id,
+        critical_vulnerability: cv.title,
+        cv_description: cv.description
+      };
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      showToast("Saved to browser");
+    }
+
+    function loadLocal() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        alert("No local save found in this browser.");
+        return;
+      }
+      try {
+        data = JSON.parse(raw);
+        selected = null;
+        touch();
+        showToast("Loaded from browser");
+      } catch (err) {
+        alert("Local load failed: " + err.message);
+      }
+    }
+
+    function resetAll() {
+      if (!confirm("Clear all current COG analysis data? Export first if needed.")) return;
+      data = {
+        meta: {
+          title: "COG Analysis",
+          created: new Date().toISOString(),
+          lastModified: new Date().toISOString()
+        },
+        cogs: []
+      };
+      selected = null;
+      touch();
+      showToast("Reset complete");
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function csvEscape(value) {
+      const s = String(value ?? "");
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function dateStamp() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function renderAll() {
+      renderStats();
+      renderTree();
+      renderEditor();
+      renderChainReview();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
